@@ -1,34 +1,32 @@
 # Library Management System
 
-A production-ready data layer for a library's book catalog built with **NestJS**, **Prisma ORM**, and **PostgreSQL**.
+A production-ready library management backend built with **NestJS**, **Prisma ORM**, and **PostgreSQL**.
 
 ---
 
 ## Checked Files & Implementation Summary
 
-This project implements all required core deliverables and stretch tasks specified for the assignment:
+This project implements all core deliverables and stretch tasks specified for the assignments:
 
-1. **`api/prisma/schema.prisma`**
-   - Defines a `Role` enum (`PATRON`, `LIBRARIAN`).
-   - Defines `User` model using the `Role` enum with a default role of `PATRON`.
-   - Defines `Genre` model with unique `name` and `slug`.
-   - Defines `Book` model referencing `Genre` via `genreId` foreign key with `@relation(fields: [genreId], references: [id])`.
-   - **Stretch task**: Defines `Review` model with `bookId`, `userId`, `rating`, and `comment` relations.
+### 1. Data Layer & Schema (Week 1)
+- **`api/prisma/schema.prisma`**: Defines `Role` enum (`PATRON`, `LIBRARIAN`), `User` model, `Genre` model, `Book` referencing `Genre` via `genreId` with `@relation`, and stretch `Review` model relation.
+- **`api/prisma/seed.ts`**: Seeds 4 distinct genres (`Fantasy`, `Science Fiction`, `Mystery`, `Biography`) and 16 books distributed across them.
+- **`api/src/prisma/prisma.service.ts`**: Extends `PrismaClient`, implements `OnModuleInit`, and calls `await this.$connect()`.
+- **`api/.env.example`**: Clean placeholder configuration for `DATABASE_URL` and `JWT_SECRET`.
 
-2. **`api/prisma/seed.ts`**
-   - Seeds 4 genres (`Fantasy`, `Science Fiction`, `Mystery`, `Biography`).
-   - Seeds 16 distinct books (4 per genre) with unique ISBNs, descriptions, and copy counts.
-
-3. **`api/src/prisma/prisma.service.ts`**
-   - Extends `PrismaClient`.
-   - Implements `OnModuleInit`.
-   - Connects to the database by calling `await this.$connect()` inside `onModuleInit()`.
-
-4. **`api/.env.example`**
-   - Provides a sanitized `DATABASE_URL` placeholder without real credentials.
-
-5. **`README.md`**
-   - Includes the required **Schema Decisions** section and comparative analysis between Prisma and document databases.
+### 2. Catalog CRUD & Secure Authentication (Week 2)
+- **`api/src/genres/genres.controller.ts`, `genres.service.ts`, `genres.module.ts`**: Full CRUD (`create`, `findAll`, `findOne`, `update`, `remove`) for Genre. Mutations (`POST`, `PATCH`, `DELETE`) are guarded with `JwtAuthGuard` and `RolesGuard` (`LIBRARIAN`).
+- **`api/src/books/dto/create-book.dto.ts` & `update-book.dto.ts`**: Decorated with `class-validator` rules (`@IsString`, `@IsInt`, `@Min(1)`, `@IsOptional`) on every field (`title`, `author`, `isbn`, `description`, `totalCopies`, `genreId`).
+- **`api/src/books/books.controller.ts`**: `GET /books` reads `genreId`, `search`, `page`, and `limit` from `@Query()`; `POST`, `PATCH`, and `DELETE` are guarded with `JwtAuthGuard` and `RolesGuard` (`LIBRARIAN`).
+- **`api/src/books/books.service.ts`**: `findAll()` dynamically builds a Prisma `where` clause from `genreId` and `search` (case-insensitive on `title` and `author`) and applies `skip` / `take` for pagination.
+- **`api/src/auth/auth.controller.ts`, `auth.service.ts`, `auth.module.ts`**: `POST /auth/register` and `POST /auth/login` endpoints. Passwords are securely hashed with `bcrypt` (salt rounds: 10) before saving; tokens are issued with JWT.
+- **`api/src/auth/jwt.strategy.ts` & `jwt-auth.guard.ts`**: `JwtStrategy` validates bearer tokens using `JWT_SECRET`; `JwtAuthGuard` extends `AuthGuard('jwt')`.
+- **`api/src/auth/roles.decorator.ts` & `roles.guard.ts`**: `@Roles()` decorator and `RolesGuard` checking `req.user.role` against required roles.
+- **`api/src/main.ts`**: Configured with `app.useGlobalPipes(new ValidationPipe({ whitelist: true }))` and `app.enableCors()`.
+- **`docs/postman_collection.json`**: Complete Postman collection with requests for every endpoint, preconfigured test scripts to capture JWT tokens, and sample request payloads.
+- **Stretch Tasks Implemented**:
+  - `GET /users/profile` using `@Req()` to retrieve the authenticated user from the request.
+  - Rate limiting on `/auth/login` using `@nestjs/throttler`.
 
 ---
 
@@ -61,7 +59,36 @@ In a document database (e.g., MongoDB / Mongoose):
 In Prisma (relational with PostgreSQL):
 - Every relation requires bidirectional declaration in the schema (`Book` defines `genre Genre @relation(...)`, and `Genre` must define `books Book[]`).
 - Referential integrity is strictly maintained by the database engine: attempting to insert a book with a non-existent `genreId` or deleting a referenced genre without handling cascades triggers a foreign key constraint violation.
-- Migrations (`prisma migrate dev`) explicitly track and version structural transitions using reproducible SQL scripts, preventing schema drift across environments.
+- Migrations (`prisma migrate dev` / `prisma migrate deploy`) explicitly track and version structural transitions using reproducible SQL scripts, preventing schema drift across environments.
+
+---
+
+## API Endpoints Reference
+
+### Authentication
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| `POST` | `/auth/register` | Public | Register a new user (`email`, `password`, optional `role`) |
+| `POST` | `/auth/login` | Public (Throttled) | Login and receive a JWT `access_token` |
+| `GET` | `/users/profile` | Authenticated | Retrieve authenticated user profile |
+
+### Genres (Catalog)
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| `GET` | `/genres` | Public | List all genres |
+| `GET` | `/genres/:id` | Public | Get a single genre by ID |
+| `POST` | `/genres` | Librarian Only | Create a new genre (`name`, optional `slug`) |
+| `PATCH` | `/genres/:id` | Librarian Only | Update an existing genre |
+| `DELETE` | `/genres/:id` | Librarian Only | Delete a genre |
+
+### Books (Catalog)
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| `GET` | `/books` | Public | List books with pagination (`page`, `limit`), `genreId` filter, and `search` query (title or author) |
+| `GET` | `/books/:id` | Public | Get a single book by ID with genre details |
+| `POST` | `/books` | Librarian Only | Create a new book with DTO validation |
+| `PATCH` | `/books/:id` | Librarian Only | Update book details |
+| `DELETE` | `/books/:id` | Librarian Only | Delete a book |
 
 ---
 
@@ -69,43 +96,38 @@ In Prisma (relational with PostgreSQL):
 
 ### 1. Prerequisites
 - Node.js (v18+)
-- PostgreSQL database instance (local or hosted e.g. Neon, Supabase, Render, Railway)
+- PostgreSQL database instance (local or hosted e.g. Neon, Supabase)
 
-### 2. Environment Configuration
-Navigate to the `api` folder and create your `.env` file:
+### 2. Environment Setup
+Inside the `api` folder:
 ```bash
 cd api
 cp .env.example .env
 ```
-Update `DATABASE_URL` in `api/.env` with your actual PostgreSQL connection string:
-```env
-DATABASE_URL="postgresql://<user>:<password>@<host>:<port>/<database>?sslmode=require"
-```
+Ensure `DATABASE_URL` and `JWT_SECRET` are configured in `api/.env`.
 
-### 3. Install Dependencies
+### 3. Install Dependencies & Build
 ```bash
 npm install
+npm run build
 ```
 
-### 4. Run Prisma Migration
-Apply the schema migrations to your PostgreSQL database:
+### 4. Database Migration & Seeding
 ```bash
 npx prisma migrate dev --name init
-```
-
-### 5. Seed the Database
-Populate your database with the initial 4 genres and 16 books:
-```bash
-npx ts-node prisma/seed.ts
-```
-Or use the npm script:
-```bash
 npm run seed
 ```
 
-### 6. Verify with Prisma Studio
-Open Prisma Studio to visually inspect the seeded `Genre` and `Book` tables:
+### 5. Start the Application
 ```bash
-npx prisma studio
+npm run start:dev
 ```
+The server will run on `http://localhost:3000`.
 
+---
+
+## Postman Collection
+
+Import `docs/postman_collection.json` into Postman to test all endpoints.
+- Preconfigured requests include `Register`, `Login`, `Profile`, full `Genre` CRUD, and `Book` search/filtering/pagination/CRUD.
+- The `Login` requests automatically save the JWT token to `{{patron_token}}` and `{{librarian_token}}` collection variables for easy testing of protected routes.
