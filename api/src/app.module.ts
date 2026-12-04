@@ -8,5 +8,20 @@ import { UsersModule } from "./users/users.module";
 import { BorrowRequestsModule } from "./borrow-requests/borrow-requests.module";
 import { BookingsModule } from "./bookings/bookings.module";
 import { SpacesModule } from "./spaces/spaces.module";
-@Module({imports:[ThrottlerModule.forRoot([{ttl:60000,limit:10}]),PrismaModule,AuthModule,GenresModule,BooksModule,UsersModule,BorrowRequestsModule,BookingsModule,SpacesModule]})
+import { AdminModule } from "./admin/admin.module";
+
+@Module({
+  imports: [
+    ThrottlerModule.forRoot([{ ttl: 60000, limit: 10 }]),
+    PrismaModule,
+    AuthModule,
+    GenresModule,
+    BooksModule,
+    UsersModule,
+    BorrowRequestsModule,
+    BookingsModule,
+    SpacesModule,
+    AdminModule,
+  ],
+})
 export class AppModule {}
