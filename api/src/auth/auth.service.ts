@@ -25,7 +25,8 @@ export class AuthService {
       data: {
         email: dto.email,
         password: hashed,
-        ...(dto.role ? { role: dto.role } : {}),
+        // Public registration always creates a patron. Librarian roles must
+        // be assigned through a trusted administrative process.
       },
     });
     return this.issueToken(user);
