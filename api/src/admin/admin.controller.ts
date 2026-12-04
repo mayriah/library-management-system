@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   Param,
+  ParseEnumPipe,
   ParseIntPipe,
   Patch,
   Query,
@@ -22,7 +23,10 @@ export class AdminController {
   constructor(private readonly adminService: AdminService) {}
 
   @Get("borrow-requests")
-  listBorrowRequests(@Query("status") status?: BorrowStatus) {
+  listBorrowRequests(
+    @Query("status", new ParseEnumPipe(BorrowStatus, { optional: true }))
+    status?: BorrowStatus,
+  ) {
     return this.adminService.listBorrowRequests(status);
   }
 
