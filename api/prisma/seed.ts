@@ -7,9 +7,6 @@ async function main() {
   console.log("Seeding database...");
 
   await prisma.review.deleteMany().catch(() => {});
-  await prisma.borrowRequest.deleteMany().catch(() => {});
-  await prisma.booking.deleteMany().catch(() => {});
-  await prisma.space.deleteMany().catch(() => {});
   await prisma.book.deleteMany();
   await prisma.genre.deleteMany();
 
